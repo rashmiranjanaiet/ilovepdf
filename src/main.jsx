@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import * as Icons from 'lucide-react';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import JSZip from 'jszip';
+import PptxGenJS from 'pptxgenjs';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import './styles.css';
@@ -57,43 +58,57 @@ const tools = [
     name: 'PDF to Word',
     category: 'convert',
     icon: 'FileType2',
-    description: 'Convert PDF content into editable Word documents.',
-    accept: '.pdf,application/pdf'
+    description: 'Extract text into editable DOCX documents.',
+    accept: '.pdf,application/pdf',
+    multiple: true,
+    implemented: true,
+    qualityNote: 'Text is editable. Exact visual layout needs a server-side converter.'
   },
   {
     id: 'pdf-to-powerpoint',
     name: 'PDF to PowerPoint',
     category: 'convert',
     icon: 'Presentation',
-    description: 'Turn PDF pages into presentation slides.'
+    description: 'Render each PDF page as a slide in a PPTX deck.',
+    accept: '.pdf,application/pdf',
+    multiple: false,
+    implemented: true,
+    qualityNote: 'Slides keep page visuals as images, so text editing needs a server-side converter.'
   },
   {
     id: 'pdf-to-excel',
     name: 'PDF to Excel',
     category: 'convert',
     icon: 'Table2',
-    description: 'Pull tables and structured data into spreadsheets.'
+    description: 'Extract readable PDF text into Excel-friendly CSV files.',
+    accept: '.pdf,application/pdf',
+    multiple: true,
+    implemented: true,
+    qualityNote: 'Exports CSV for Excel. True table detection needs OCR or a backend parser.'
   },
   {
     id: 'word-to-pdf',
     name: 'Word to PDF',
     category: 'convert',
     icon: 'FileText',
-    description: 'Make DOC and DOCX documents easy to share.'
+    description: 'Make DOC and DOCX documents easy to share.',
+    backendReason: 'Office document rendering needs LibreOffice, Microsoft Graph, or another backend converter.'
   },
   {
     id: 'powerpoint-to-pdf',
     name: 'PowerPoint to PDF',
     category: 'convert',
     icon: 'PanelTop',
-    description: 'Convert slide decks into clean PDF documents.'
+    description: 'Convert slide decks into clean PDF documents.',
+    backendReason: 'PPTX rendering needs a server-side office converter.'
   },
   {
     id: 'excel-to-pdf',
     name: 'Excel to PDF',
     category: 'convert',
     icon: 'FileSpreadsheet',
-    description: 'Create readable PDFs from spreadsheets.'
+    description: 'Create readable PDFs from spreadsheets.',
+    backendReason: 'XLSX layout and print areas need a server-side spreadsheet renderer.'
   },
   {
     id: 'edit-pdf',
@@ -160,7 +175,10 @@ const tools = [
     name: 'HTML to PDF',
     category: 'convert',
     icon: 'Globe2',
-    description: 'Capture web pages or HTML into PDF output.'
+    description: 'Convert pasted HTML or web text into a simple PDF.',
+    implemented: true,
+    needsFile: false,
+    qualityNote: 'This browser version creates a clean text PDF. Full webpage capture needs a backend browser renderer.'
   },
   {
     id: 'unlock-pdf',
@@ -177,7 +195,8 @@ const tools = [
     name: 'Protect PDF',
     category: 'security',
     icon: 'LockKeyhole',
-    description: 'Encrypt PDFs with password access controls.'
+    description: 'Encrypt PDFs with password access controls.',
+    backendReason: 'Password encryption is not supported by the browser PDF library used here.'
   },
   {
     id: 'organize-pdf',
@@ -194,7 +213,8 @@ const tools = [
     name: 'PDF to PDF/A',
     category: 'convert',
     icon: 'Archive',
-    description: 'Prepare documents for long-term archiving.'
+    description: 'Prepare documents for long-term archiving.',
+    backendReason: 'PDF/A compliance needs validation and conversion tools such as Ghostscript or veraPDF.'
   },
   {
     id: 'repair-pdf',
@@ -221,28 +241,36 @@ const tools = [
     name: 'Scan to PDF',
     category: 'convert',
     icon: 'ScanLine',
-    description: 'Capture scans and collect them into PDFs.'
+    description: 'Capture scans and collect them into PDFs.',
+    backendReason: 'Mobile scan capture needs camera workflows and device-specific upload handling.'
   },
   {
     id: 'ocr-pdf',
     name: 'OCR PDF',
     category: 'intelligence',
     icon: 'ScanText',
-    description: 'Turn scanned pages into searchable text.'
+    description: 'Turn scanned pages into searchable text.',
+    backendReason: 'OCR needs an engine such as Tesseract or an external document AI API.'
   },
   {
     id: 'compare-pdf',
     name: 'Compare PDF',
     category: 'intelligence',
     icon: 'GitCompareArrows',
-    description: 'Spot changes between two document versions.'
+    description: 'Create a text comparison report for two PDFs.',
+    accept: '.pdf,application/pdf',
+    multiple: true,
+    implemented: true,
+    minFiles: 2,
+    qualityNote: 'Compares extractable text. Pixel-perfect visual comparison needs a deeper processor.'
   },
   {
     id: 'redact-pdf',
     name: 'Redact PDF',
     category: 'security',
     icon: 'EyeOff',
-    description: 'Remove sensitive information from a document.'
+    description: 'Remove sensitive information from a document.',
+    backendReason: 'Permanent redaction must remove underlying PDF objects, not only draw over them.'
   },
   {
     id: 'crop-pdf',
@@ -260,6 +288,9 @@ const tools = [
     category: 'edit',
     icon: 'ClipboardCheck',
     description: 'Create fillable forms with fields and checkboxes.',
+    accept: '.pdf,application/pdf',
+    multiple: false,
+    implemented: true,
     isNew: true
   },
   {
@@ -267,8 +298,12 @@ const tools = [
     name: 'AI Summarizer',
     category: 'intelligence',
     icon: 'Sparkles',
-    description: 'Generate concise summaries from long PDF content.',
-    isNew: true
+    description: 'Generate a concise local summary from extractable PDF text.',
+    accept: '.pdf,application/pdf',
+    multiple: false,
+    implemented: true,
+    isNew: true,
+    qualityNote: 'Uses a local text-ranking summary. True AI summaries can be connected through an API later.'
   },
   {
     id: 'translate-pdf',
@@ -276,7 +311,8 @@ const tools = [
     category: 'intelligence',
     icon: 'Languages',
     description: 'Translate PDFs while keeping the layout intact.',
-    isNew: true
+    isNew: true,
+    backendReason: 'Translation with layout preservation needs an AI translation service and document reconstruction.'
   },
   {
     id: 'create-workflow',
@@ -301,6 +337,10 @@ const defaultOptions = {
   cropMargin: 36,
   noteText: 'Reviewed',
   signatureText: 'Approved',
+  summarySentences: 5,
+  htmlInput: '<h1>Document title</h1><p>Paste your HTML content here.</p>',
+  formFieldLabel: 'Full name',
+  formCheckboxLabel: 'I agree',
   workflowName: 'Weekly document cleanup'
 };
 
@@ -596,9 +636,404 @@ function canvasToBlob(canvas, type = 'image/jpeg', quality = 0.92) {
   });
 }
 
+function escapeHtml(value) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function xmlEscape(value) {
+  return escapeHtml(value).replace(/'/g, '&apos;');
+}
+
+function normalizeWhitespace(value) {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+async function extractPdfText(file) {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({ data }).promise;
+  const pages = [];
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const text = normalizeWhitespace(content.items.map((item) => item.str).join(' '));
+    pages.push({ number: pageNumber, text });
+  }
+
+  return {
+    pages,
+    fullText: normalizeWhitespace(pages.map((page) => page.text).join('\n\n'))
+  };
+}
+
+function createDocxBlob(title, pages) {
+  const now = new Date().toISOString();
+  const paragraphs = pages.flatMap((page) => [
+    `Page ${page.number}`,
+    page.text || 'No extractable text found on this page.'
+  ]);
+  const paragraphXml = paragraphs.map((paragraph, index) => {
+    const style = index % 2 === 0 ? '<w:b/>' : '';
+    return `<w:p><w:r><w:rPr>${style}</w:rPr><w:t xml:space="preserve">${xmlEscape(paragraph)}</w:t></w:r></w:p>`;
+  }).join('');
+
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+  <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
+</Types>`);
+  zip.folder('_rels').file('.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
+</Relationships>`);
+  zip.folder('docProps').file('core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <dc:title>${xmlEscape(title)}</dc:title>
+  <dc:creator>PDF Desk</dc:creator>
+  <cp:lastModifiedBy>PDF Desk</cp:lastModifiedBy>
+  <dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created>
+  <dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified>
+</cp:coreProperties>`);
+  zip.folder('docProps').file('app.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">
+  <Application>PDF Desk</Application>
+</Properties>`);
+  zip.folder('word').file('document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${paragraphXml}
+    <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>
+  </w:body>
+</w:document>`);
+
+  return zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  });
+}
+
+async function pdfToWord(files) {
+  const outputs = [];
+
+  for (const file of files) {
+    const extracted = await extractPdfText(file);
+    const blob = await createDocxBlob(file.name, extracted.pages);
+    outputs.push({ name: safeName(file.name, 'editable', 'docx'), blob });
+  }
+
+  await downloadFiles(outputs, 'word-documents.zip');
+  return `Created ${outputs.length} editable DOCX file${outputs.length > 1 ? 's' : ''}.`;
+}
+
+function csvEscape(value) {
+  return `"${String(value).replace(/"/g, '""')}"`;
+}
+
+async function pdfToExcel(files) {
+  const outputs = [];
+
+  for (const file of files) {
+    const extracted = await extractPdfText(file);
+    const rows = [['Page', 'Line', 'Text']];
+
+    extracted.pages.forEach((page) => {
+      const lines = page.text.split(/(?<=[.!?])\s+/).filter(Boolean);
+      (lines.length ? lines : ['']).forEach((line, index) => {
+        rows.push([page.number, index + 1, line]);
+      });
+    });
+
+    const csv = rows.map((row) => row.map(csvEscape).join(',')).join('\n');
+    outputs.push({
+      name: safeName(file.name, 'excel-ready', 'csv'),
+      blob: new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    });
+  }
+
+  await downloadFiles(outputs, 'excel-ready-csv.zip');
+  return `Created ${outputs.length} CSV file${outputs.length > 1 ? 's' : ''} for Excel.`;
+}
+
+async function pdfToPowerPoint(files) {
+  const [file] = files;
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({ data }).promise;
+  const pptx = new PptxGenJS();
+  const slideWidth = 13.333;
+  const slideHeight = 7.5;
+
+  pptx.layout = 'LAYOUT_WIDE';
+  pptx.author = 'PDF Desk';
+  pptx.company = 'PDF Desk';
+  pptx.subject = 'PDF to PowerPoint export';
+  pptx.title = file.name;
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const viewport = page.getViewport({ scale: 1.7 });
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+
+    await page.render({ canvasContext: context, viewport }).promise;
+
+    const imageData = canvas.toDataURL('image/jpeg', 0.92);
+    const ratio = Math.min(slideWidth / viewport.width, slideHeight / viewport.height);
+    const imageWidth = viewport.width * ratio;
+    const imageHeight = viewport.height * ratio;
+    const slide = pptx.addSlide();
+
+    slide.background = { color: 'FFFFFF' };
+    slide.addImage({
+      data: imageData,
+      x: (slideWidth - imageWidth) / 2,
+      y: (slideHeight - imageHeight) / 2,
+      w: imageWidth,
+      h: imageHeight
+    });
+  }
+
+  const blob = await pptx.write({ outputType: 'blob' });
+  downloadBlob(blob, safeName(file.name, 'slides', 'pptx'));
+  return `Created a PPTX deck with ${pdf.numPages} slide${pdf.numPages !== 1 ? 's' : ''}.`;
+}
+
+function textFromHtml(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return normalizeWhitespace(doc.body?.innerText || doc.body?.textContent || html.replace(/<[^>]+>/g, ' '));
+}
+
+function wrapText(text, font, size, maxWidth) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+
+  words.forEach((word) => {
+    const next = line ? `${line} ${word}` : word;
+    if (font.widthOfTextAtSize(next, size) <= maxWidth) {
+      line = next;
+    } else {
+      if (line) lines.push(line);
+      line = word;
+    }
+  });
+
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function createTextPdf(title, bodyText) {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const boldFont = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const margin = 54;
+  const size = 11;
+  const lineHeight = 16;
+  let page = pdf.addPage([595.28, 841.89]);
+  let y = 780;
+
+  page.drawText(title, {
+    x: margin,
+    y,
+    size: 20,
+    font: boldFont,
+    color: rgb(0.11, 0.14, 0.2)
+  });
+  y -= 34;
+
+  const paragraphs = bodyText.split(/\n+/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  paragraphs.forEach((paragraph) => {
+    const lines = wrapText(paragraph, font, size, page.getWidth() - margin * 2);
+
+    lines.forEach((line) => {
+      if (y < margin) {
+        page = pdf.addPage([595.28, 841.89]);
+        y = 790;
+      }
+      page.drawText(line, {
+        x: margin,
+        y,
+        size,
+        font,
+        color: rgb(0.2, 0.24, 0.31)
+      });
+      y -= lineHeight;
+    });
+
+    y -= 8;
+  });
+
+  return pdf.save({ useObjectStreams: true });
+}
+
+async function htmlToPdf(options) {
+  const text = textFromHtml(options.htmlInput);
+  if (!text) {
+    throw new Error('Paste HTML content first.');
+  }
+
+  const bytes = await createTextPdf('HTML to PDF', text);
+  downloadBlob(new Blob([bytes], { type: 'application/pdf' }), 'html-to-pdf.pdf');
+  return 'Converted pasted HTML into a text PDF.';
+}
+
+async function comparePdfs(files) {
+  const [leftFile, rightFile] = files;
+  const [left, right] = await Promise.all([extractPdfText(leftFile), extractPdfText(rightFile)]);
+  const maxPages = Math.max(left.pages.length, right.pages.length);
+  const rows = [];
+  let changedPages = 0;
+
+  for (let index = 0; index < maxPages; index += 1) {
+    const leftText = left.pages[index]?.text || '';
+    const rightText = right.pages[index]?.text || '';
+    const changed = normalizeWhitespace(leftText) !== normalizeWhitespace(rightText);
+    if (changed) changedPages += 1;
+    rows.push(`
+      <tr class="${changed ? 'changed' : 'same'}">
+        <td>Page ${index + 1}</td>
+        <td><pre>${escapeHtml(leftText || 'Missing page')}</pre></td>
+        <td><pre>${escapeHtml(rightText || 'Missing page')}</pre></td>
+      </tr>`);
+  }
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PDF comparison report</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 28px; color: #172033; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { border: 1px solid #d8dee8; padding: 10px; vertical-align: top; }
+    th { background: #f3f6fb; text-align: left; }
+    tr.changed td:first-child { background: #fff0ef; color: #8a1f17; font-weight: 700; }
+    tr.same td:first-child { background: #e4f8ee; color: #07543f; font-weight: 700; }
+    pre { white-space: pre-wrap; word-break: break-word; margin: 0; font: 13px/1.45 Arial, sans-serif; }
+  </style>
+</head>
+<body>
+  <h1>PDF comparison report</h1>
+  <p>${changedPages} of ${maxPages} page${maxPages !== 1 ? 's' : ''} changed.</p>
+  <table>
+    <thead><tr><th>Page</th><th>${escapeHtml(leftFile.name)}</th><th>${escapeHtml(rightFile.name)}</th></tr></thead>
+    <tbody>${rows.join('')}</tbody>
+  </table>
+</body>
+</html>`;
+
+  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'pdf-comparison-report.html');
+  return `Created a comparison report. ${changedPages} page${changedPages !== 1 ? 's' : ''} changed.`;
+}
+
+async function createPdfForms(files, options) {
+  const [file] = files;
+  const pdf = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const form = pdf.getForm();
+  const page = pdf.getPage(0);
+  const { height } = page.getSize();
+  const fieldLabel = options.formFieldLabel.trim() || 'Full name';
+  const checkboxLabel = options.formCheckboxLabel.trim() || 'I agree';
+
+  page.drawText(fieldLabel, {
+    x: 54,
+    y: height - 118,
+    size: 11,
+    font,
+    color: rgb(0.2, 0.24, 0.31)
+  });
+  const textField = form.createTextField(`pdfdesk.${Date.now()}.text`);
+  textField.addToPage(page, {
+    x: 54,
+    y: height - 154,
+    width: 260,
+    height: 26,
+    borderColor: rgb(0.42, 0.47, 0.55),
+    borderWidth: 1
+  });
+
+  const checkBox = form.createCheckBox(`pdfdesk.${Date.now()}.checkbox`);
+  checkBox.addToPage(page, {
+    x: 54,
+    y: height - 196,
+    width: 16,
+    height: 16,
+    borderColor: rgb(0.42, 0.47, 0.55),
+    borderWidth: 1
+  });
+  page.drawText(checkboxLabel, {
+    x: 78,
+    y: height - 193,
+    size: 11,
+    font,
+    color: rgb(0.2, 0.24, 0.31)
+  });
+
+  const bytes = await pdf.save({ useObjectStreams: true });
+  downloadBlob(new Blob([bytes], { type: 'application/pdf' }), safeName(file.name, 'fillable-form'));
+  return 'Added a text field and checkbox to the first page.';
+}
+
+function summarizeText(text, count) {
+  const sentences = (text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [])
+    .map((sentence) => normalizeWhitespace(sentence))
+    .filter((sentence) => sentence.length > 24);
+
+  if (sentences.length <= count) {
+    return sentences.join('\n\n') || 'No extractable text found.';
+  }
+
+  const stopWords = new Set([
+    'the', 'and', 'for', 'that', 'this', 'with', 'from', 'are', 'was', 'were', 'you', 'your',
+    'have', 'has', 'not', 'but', 'can', 'will', 'all', 'our', 'their', 'they', 'into', 'about'
+  ]);
+  const frequencies = new Map();
+
+  text.toLowerCase().match(/[a-z0-9]{3,}/g)?.forEach((word) => {
+    if (!stopWords.has(word)) {
+      frequencies.set(word, (frequencies.get(word) || 0) + 1);
+    }
+  });
+
+  const scored = sentences.map((sentence, index) => {
+    const words = sentence.toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+    const score = words.reduce((total, word) => total + (frequencies.get(word) || 0), 0) / Math.max(words.length, 1);
+    return { sentence, index, score };
+  });
+
+  return scored
+    .sort((left, right) => right.score - left.score)
+    .slice(0, count)
+    .sort((left, right) => left.index - right.index)
+    .map((item) => item.sentence)
+    .join('\n\n');
+}
+
+async function summarizePdf(files, options) {
+  const [file] = files;
+  const extracted = await extractPdfText(file);
+  const summary = summarizeText(extracted.fullText, Number(options.summarySentences));
+  const content = `Summary for ${file.name}\n\n${summary}`;
+
+  downloadBlob(new Blob([content], { type: 'text/plain;charset=utf-8' }), safeName(file.name, 'summary', 'txt'));
+  return 'Created a local text summary.';
+}
+
 async function pdfToJpg(files, options) {
   const [file] = files;
-  const data = await file.arrayBuffer();
+  const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjsLib.getDocument({ data }).promise;
   const selectedPages = parsePageRange(options.pageRange, pdf.numPages);
   const zip = new JSZip();
@@ -727,6 +1162,14 @@ async function runTool(tool, files, options, workflowSteps) {
       return splitPdf(files, options);
     case 'compress-pdf':
       return optimizePdfs(files, 'compressed');
+    case 'pdf-to-word':
+      return pdfToWord(files);
+    case 'pdf-to-powerpoint':
+      return pdfToPowerPoint(files);
+    case 'pdf-to-excel':
+      return pdfToExcel(files);
+    case 'html-to-pdf':
+      return htmlToPdf(options);
     case 'rotate-pdf':
       return rotatePdfs(files, options);
     case 'watermark':
@@ -749,6 +1192,12 @@ async function runTool(tool, files, options, workflowSteps) {
       return editPdf(files, options);
     case 'sign-pdf':
       return signPdf(files, options);
+    case 'compare-pdf':
+      return comparePdfs(files);
+    case 'pdf-forms':
+      return createPdfForms(files, options);
+    case 'ai-summarizer':
+      return summarizePdf(files, options);
     case 'create-workflow':
       return saveWorkflow(options.workflowName, workflowSteps);
     default:
@@ -772,6 +1221,7 @@ function saveWorkflow(name, workflowSteps) {
 function App() {
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [serviceFilter, setServiceFilter] = useState('live');
   const [activeToolId, setActiveToolId] = useState('merge-pdf');
   const [files, setFiles] = useState([]);
   const [options, setOptions] = useState(defaultOptions);
@@ -782,15 +1232,18 @@ function App() {
   const fileInputRef = useRef(null);
 
   const activeTool = tools.find((tool) => tool.id === activeToolId) || tools[0];
+  const liveToolCount = tools.filter((tool) => tool.implemented).length;
+  const backendToolCount = tools.length - liveToolCount;
 
   const visibleTools = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     return tools.filter((tool) => {
       const matchesCategory = activeCategory === 'all' || tool.category === activeCategory;
+      const matchesService = serviceFilter === 'all' || tool.implemented;
       const matchesSearch = !query || `${tool.name} ${tool.description}`.toLowerCase().includes(query);
-      return matchesCategory && matchesSearch;
+      return matchesCategory && matchesService && matchesSearch;
     });
-  }, [activeCategory, searchTerm]);
+  }, [activeCategory, searchTerm, serviceFilter]);
 
   function selectTool(tool) {
     setActiveToolId(tool.id);
@@ -824,7 +1277,7 @@ function App() {
     setError('');
 
     try {
-      if (activeTool.id !== 'create-workflow' && activeTool.implemented && files.length === 0) {
+      if (activeTool.id !== 'create-workflow' && activeTool.implemented && activeTool.needsFile !== false && files.length === 0) {
         throw new Error('Choose at least one file first.');
       }
 
@@ -903,12 +1356,12 @@ function App() {
 
         <section className="status-strip" aria-label="Workspace highlights">
           <div>
-            <strong>100% local for supported tools</strong>
-            <span>Files stay in your browser for this build.</span>
+            <strong>{liveToolCount} tools work on Render</strong>
+            <span>These run inside the browser with no server job.</span>
           </div>
           <div>
-            <strong>31 tools mapped</strong>
-            <span>Core tools work now, advanced tools are wired into the catalog.</span>
+            <strong>{backendToolCount} tools need an API</strong>
+            <span>Office rendering, OCR, encryption, translation, and redaction need backend services.</span>
           </div>
           <div>
             <strong>Batch-friendly</strong>
@@ -926,6 +1379,22 @@ function App() {
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
               />
+            </div>
+            <div className="service-filter" role="group" aria-label="Service status filter">
+              <button
+                type="button"
+                className={serviceFilter === 'live' ? 'active' : ''}
+                onClick={() => setServiceFilter('live')}
+              >
+                Works now
+              </button>
+              <button
+                type="button"
+                className={serviceFilter === 'all' ? 'active' : ''}
+                onClick={() => setServiceFilter('all')}
+              >
+                All services
+              </button>
             </div>
             <div className="category-tabs" role="tablist" aria-label="Tool categories">
               {categories.map((category) => (
@@ -956,7 +1425,7 @@ function App() {
                   <span className="tool-description">{tool.description}</span>
                   <span className="tool-meta">
                     {tool.isNew && <span className="badge new">New</span>}
-                    {tool.implemented ? <span className="badge live">Live</span> : <span className="badge planned">Planned</span>}
+                    {tool.implemented ? <span className="badge live">Works now</span> : <span className="badge planned">Needs API</span>}
                   </span>
                 </button>
               ))}
@@ -973,7 +1442,14 @@ function App() {
 
               {activeTool.implemented ? (
                 <>
-                  {activeTool.id !== 'create-workflow' && (
+                  {activeTool.qualityNote && (
+                    <div className="service-note">
+                      <Icon name="Info" size={17} />
+                      <span>{activeTool.qualityNote}</span>
+                    </div>
+                  )}
+
+                  {activeTool.id !== 'create-workflow' && activeTool.needsFile !== false && (
                     <div className="upload-zone">
                       <input
                         ref={fileInputRef}
@@ -1018,14 +1494,17 @@ function App() {
                 </>
               ) : (
                 <div className="planned-panel">
-                  <Icon name="BadgeCheck" size={28} />
-                  <h3>Ready for processor integration</h3>
+                  <Icon name="ServerCog" size={28} />
+                  <h3>Needs a backend service</h3>
                   <p>
-                    This catalog entry is designed for a backend service or API connection, while the live tools run fully in the browser.
+                    {activeTool.backendReason || 'This service cannot run fully from a static Render site.'}
                   </p>
-                  <button type="button" onClick={() => setActiveToolId('merge-pdf')}>
+                  <button type="button" onClick={() => {
+                    setServiceFilter('live');
+                    setActiveToolId('merge-pdf');
+                  }}>
                     <Icon name="ArrowRight" size={18} />
-                    Use a live tool
+                    Show working tools
                   </button>
                 </div>
               )}
@@ -1285,6 +1764,47 @@ function ToolOptions({ tool, options, updateOption, workflowSteps, addWorkflowSt
       <label className="option-stack">
         Signature
         <input value={options.signatureText} onChange={(event) => updateOption('signatureText', event.target.value)} />
+      </label>
+    );
+  }
+
+  if (tool.id === 'html-to-pdf') {
+    return (
+      <label className="option-stack">
+        HTML content
+        <textarea
+          value={options.htmlInput}
+          onChange={(event) => updateOption('htmlInput', event.target.value)}
+          rows="8"
+        />
+      </label>
+    );
+  }
+
+  if (tool.id === 'pdf-forms') {
+    return (
+      <div className="option-stack">
+        <label>
+          Text field label
+          <input value={options.formFieldLabel} onChange={(event) => updateOption('formFieldLabel', event.target.value)} />
+        </label>
+        <label>
+          Checkbox label
+          <input value={options.formCheckboxLabel} onChange={(event) => updateOption('formCheckboxLabel', event.target.value)} />
+        </label>
+      </div>
+    );
+  }
+
+  if (tool.id === 'ai-summarizer') {
+    return (
+      <label className="option-stack">
+        Summary length
+        <select value={options.summarySentences} onChange={(event) => updateOption('summarySentences', event.target.value)}>
+          <option value="3">Short</option>
+          <option value="5">Balanced</option>
+          <option value="8">Detailed</option>
+        </select>
       </label>
     );
   }

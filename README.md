@@ -36,6 +36,9 @@ Manual Static Site settings also work:
 - Merge PDF
 - Split PDF
 - Compress PDF
+- PDF to Word
+- PDF to PowerPoint
+- PDF to Excel
 - Rotate PDF
 - Watermark
 - Page numbers
@@ -47,6 +50,24 @@ Manual Static Site settings also work:
 - Unlock PDF attempt
 - Edit PDF text note
 - Sign PDF text stamp
+- HTML to PDF
+- Compare PDF
+- PDF Forms
+- AI Summarizer
 - Create workflow
 
-Advanced office conversion, OCR, translation, redaction, PDF forms, and password protection are included in the catalog as integration-ready tools.
+## Tools that need a backend/API
+
+These are still shown in the full catalog, but they cannot be completed by a Render Static Site alone:
+
+- Word to PDF
+- PowerPoint to PDF
+- Excel to PDF
+- Protect PDF
+- PDF to PDF/A
+- Scan to PDF
+- OCR PDF
+- Redact PDF
+- Translate PDF
+
+Use a Render Web Service or Worker with an office/PDF processor for those jobs.
